@@ -50,30 +50,42 @@ endif
 
 c_compiler := "$(CC)"
 cpp_compiler := "$(CXX)"
-c_compilation_flags := $(CFLAGS) $(active_debug_compilation_flag) $(active_dynamic_flag)
-cpp_compilation_flags := -Wall -std=c++23 -O3 -pthread $(active_debug_compilation_flag) $(active_dynamic_flag)
-link_time_flags := $(LDFLAGS) $(active_debug_link_flag)
+c_compilation_flags := $(CFLAGS)
+cpp_compilation_flags := -Wall -std=c++23 -O3 -pthread
+link_time_flags := $(LDFLAGS)
+is_static := false
+library_paths :=
 libraries := $(library_flag)"boost_program_options" $(library_flag)"ssl" $(library_flag)"crypto"
-prefix := "/usr/local/bin"
+pkg_config_libraries :=
+define prefix :=
+/usr/local/bin
+endef
 
 ifeq ($(OS),Windows_NT)
-	c_compiler := "$(CC)"
-	cpp_compiler := "$(CXX)"
-	c_compilation_flags := $(CFLAGS) $(active_debug_compilation_flag) $(active_dynamic_flag)
-	cpp_compilation_flags := /W3 /std:c++latest /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I"$(BOOST_ROOT)" /I"$(OPENSSL_ROOT_DIR)"/include /O2 $(active_debug_compilation_flag) $(active_dynamic_flag)
-	link_time_flags := $(LDFLAGS) $(active_debug_link_flag) $(library_path_flag)"\"$(BOOST_ROOT)\"/stage/lib" $(library_path_flag)"\"$(OPENSSL_ROOT_DIR)\"/lib"
+	cpp_compilation_flags := /W3 /std:c++latest /EHsc /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I"$(BOOST_ROOT)" /I"$(OPENSSL_ROOT_DIR)"/include /O2
+	library_paths := $(library_path_flag)"\"$(BOOST_ROOT)\"/stage/lib" $(library_path_flag)"\"$(OPENSSL_ROOT_DIR)\"/lib"
 	libraries := $(library_flag)"libssl.lib" $(library_flag)"libcrypto.lib" $(library_flag)"advapi32.lib" $(library_flag)"crypt32.lib" $(library_flag)"ws2_32.lib" $(library_flag)"user32.lib"
-	prefix := "C:\\Windows\\System32"
+	define prefix :=
+C:\Windows\System32
+endef
 endif
 
 ifeq ($(OS),Darwin)
-	c_compiler := "$(CC)"
-	cpp_compiler := "$(CXX)"
-	c_compilation_flags := $(CFLAGS) $(active_debug_compilation_flag) $(active_dynamic_flag)
-	cpp_compilation_flags := -Wall -std=c++23 -O3 -pthread $(active_debug_compilation_flag) $(active_dynamic_flag)
-	link_time_flags := $(LDFLAGS) $(active_debug_link_flag)
 	libraries := $(library_flag)"boost_program_options-mt" $(library_flag)"ssl" $(library_flag)"crypto"
-	prefix := "/usr/local/bin"
+endif
+
+active_linkage_flag := $(active_dynamic_flag)
+ifeq ($(is_static),true)
+	active_linkage_flag := $(active_static_flag)
+endif
+
+c_compilation_flags += $(active_debug_compilation_flag) $(active_linkage_flag)
+cpp_compilation_flags += $(active_debug_compilation_flag) $(active_linkage_flag)
+link_time_flags += $(active_debug_link_flag) $(library_paths)
+ifneq ($(strip $(pkg_config_libraries)),)
+	c_compilation_flags += `pkg-config $(pkg_config_syntax) --cflags $(pkg_config_libraries)`
+	cpp_compilation_flags += `pkg-config $(pkg_config_syntax) --cflags $(pkg_config_libraries)`
+	libraries += `pkg-config $(pkg_config_syntax) --libs $(pkg_config_libraries)`
 endif
 
 all: shost$(out_ext)
@@ -153,6 +165,6 @@ clean:
 
 install:
 	@printf "\033[1m[POLYBUILD]\033[0m %s\n" "Copying shost$(out_ext) to $(prefix)..."
-	@cp "shost$(out_ext)" $(prefix)
+	@cp "shost$(out_ext)" "$(prefix)"
 	@printf "\033[1m[POLYBUILD]\033[0m %s\n" "Finished copying shost$(out_ext) to $(prefix)!"
 .PHONY: install

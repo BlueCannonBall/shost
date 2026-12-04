@@ -5,6 +5,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <generator>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -248,16 +249,17 @@ int main(int argc, char* argv[]) {
                 std::streamsize size = file.tellg();
                 file.seekg(0, std::ifstream::beg);
                 if (size > 1'000'000) {
-                    return pw::Response(200, [file = std::make_shared<std::ifstream>(std::move(file))]() -> std::vector<char> {
-                        if (file->good()) {
+                    return pw::Response(200, [file = std::make_shared<std::ifstream>(std::move(file))]() -> std::generator<std::vector<char>> {
+                        while (file->good()) {
                             std::vector<char> data(1'000'000);
                             file->read(data.data(), data.size());
-                            if (file->gcount() > 0) {
-                                data.resize(file->gcount());
-                                return data;
+                            const std::streamsize bytes_read = file->gcount();
+                            if (bytes_read == 0) {
+                                break;
                             }
+                            data.resize(bytes_read);
+                            co_yield std::move(data);
                         }
-                        return {};
                     },
                         {{"Content-Type", pw::filename_to_mimetype(path.string())}, {"Last-Modified", pw::build_date(last_modified)}, BASE_HEADERS});
                 }

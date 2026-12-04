@@ -7,7 +7,6 @@
 #include <fstream>
 #include <generator>
 #include <iostream>
-#include <memory>
 #include <mutex>
 #include <set>
 #include <shared_mutex>
@@ -249,11 +248,11 @@ int main(int argc, char* argv[]) {
                 std::streamsize size = file.tellg();
                 file.seekg(0, std::ifstream::beg);
                 if (size > 1'000'000) {
-                    return pw::Response(200, [file = std::make_shared<std::ifstream>(std::move(file))]() -> std::generator<std::vector<char>> {
-                        while (file->good()) {
+                    return pw::Response(200, [file = std::move(file)](this auto self) -> std::generator<std::vector<char>> {
+                        while (file.good()) {
                             std::vector<char> data(1'000'000);
-                            file->read(data.data(), data.size());
-                            const std::streamsize bytes_read = file->gcount();
+                            file.read(data.data(), data.size());
+                            const std::streamsize bytes_read = file.gcount();
                             if (bytes_read == 0) {
                                 break;
                             }
